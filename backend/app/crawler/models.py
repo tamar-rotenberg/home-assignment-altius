@@ -30,4 +30,12 @@ class CrawlSummary:
     documents_discovered: int = 0
     documents_downloaded: int = 0
     documents_skipped_duplicate: int = 0
+    # Already recorded in the DB from a previous sync (matched by URL before
+    # ever fetching it) — distinct from documents_skipped_duplicate, which is
+    # same-run/same-bytes dedup on freshly downloaded content.
+    documents_skipped_known: int = 0
+    # Tracked separately from documents_skipped_duplicate so a run where
+    # documents stop being fetched (e.g. session expiry mid-crawl) doesn't
+    # read as a clean "duplicates only" summary.
+    documents_failed: int = 0
     errors: list[str] = field(default_factory=list)

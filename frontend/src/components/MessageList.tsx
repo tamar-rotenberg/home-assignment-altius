@@ -29,7 +29,17 @@ export function MessageList({ messages }: MessageListProps) {
           key={message.id}
           className={`message message--${message.role}`}
         >
-          <div className="message__bubble">{message.content}</div>
+          <div className="message__bubble">
+            {message.content}
+            {message.citations && message.citations.length > 0 && (
+              <div className="message__citations">
+                Sources:{' '}
+                {message.citations
+                  .map((citation) => `${citation.filename} (${citation.reporting_period ?? 'period unknown'})`)
+                  .join(' · ')}
+              </div>
+            )}
+          </div>
         </div>
       ))}
       <div ref={bottomRef} />

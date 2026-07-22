@@ -1,3 +1,89 @@
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.sync-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--code-bg);
+  flex-shrink: 0;
+}
+
+.sync-bar__button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  flex-shrink: 0;
+}
+
+.sync-bar__button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sync-bar__button:not(:disabled):hover {
+  opacity: 0.9;
+}
+
+.sync-bar__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-bar__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--accent);
+}
+
+.sync-bar__status--running .sync-bar__dot {
+  background: #f5a623;
+  animation: sync-bar-pulse 1s ease-in-out infinite;
+}
+
+.sync-bar__status--success .sync-bar__dot {
+  background: #2ecc71;
+}
+
+.sync-bar__status--failed .sync-bar__dot {
+  background: #e0245e;
+}
+
+.sync-bar__status--failed {
+  color: #e0245e;
+}
+
+@keyframes sync-bar-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
 .chat-panel {
   display: flex;
   flex-direction: column;
@@ -76,6 +162,14 @@
   background: var(--code-bg);
   color: var(--text-h);
   border-bottom-left-radius: 4px;
+}
+
+.message__citations {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  opacity: 0.75;
 }
 
 .message-input {

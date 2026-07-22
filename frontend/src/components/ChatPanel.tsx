@@ -32,6 +32,7 @@ export function ChatPanel() {
         id: nextId(),
         role: 'assistant',
         content: response.answer,
+        citations: response.citations,
       }
       setMessages((prev) => [...prev, assistantMessage])
     } catch (error) {

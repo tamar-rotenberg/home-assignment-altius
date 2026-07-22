@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     downloads_dir: str = "./backend/downloads"
 
     classifier_low_confidence_threshold: float = 0.6
+    classifier_model: str = "claude-haiku-4-5-20251001"
+
+    # Chat synthesizes/cites across multiple retrieved excerpts rather than
+    # picking one label off a short excerpt, so it gets a stronger model
+    # than the classifier.
+    chat_model: str = "claude-sonnet-5"
 
     crawler_max_depth: int = 3
     crawler_max_pages: int = 200

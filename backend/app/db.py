@@ -18,3 +18,10 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def init_db() -> None:
+    """Create tables that don't exist yet. Idempotent — safe to call on every startup."""
+    from backend.app import models  # noqa: F401  (registers ORM classes on Base.metadata)
+
+    Base.metadata.create_all(bind=engine)

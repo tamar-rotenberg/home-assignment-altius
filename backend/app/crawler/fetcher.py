@@ -8,6 +8,8 @@ links/DOM off `.page`) and a downloader module (fetches file bytes off
 
 from __future__ import annotations
 
+import logging
+
 from playwright.async_api import (
     APIRequestContext,
     Browser,
@@ -15,6 +17,8 @@ from playwright.async_api import (
     Page,
     async_playwright,
 )
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT_MS = 30_000
 
@@ -63,6 +67,7 @@ class PortalFetcher:
         the rendered view client-side.
         """
         page = self.page
+        logger.info("Logging in as %s at %s", self._username, self._base_url)
         await page.goto(self._base_url)
         await page.wait_for_selector('input[name="email"]')
 
@@ -76,10 +81,13 @@ class PortalFetcher:
             pass
 
         password_field_present = await page.locator('input[name="password"]').count()
-        return password_field_present == 0
+        success = password_field_present == 0
+        logger.info("Login %s", "succeeded" if success else "failed")
+        return success
 
     async def goto(self, url: str) -> None:
         page = self.page
+        logger.debug("Navigating to %s", url)
         await page.goto(url)
         await page.wait_for_load_state("networkidle")
 
