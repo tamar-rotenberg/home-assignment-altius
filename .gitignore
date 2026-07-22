@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+backend/downloads/*
+!backend/downloads/.gitkeep
+backend/data/*.sqlite3
+backend/data/*.db
+backend/data/vector_index/
+.DS_Store
+node_modules/
+*.egg-info/
+.pytest_cache/
