@@ -15,5 +15,10 @@ class Settings(BaseSettings):
 
     classifier_low_confidence_threshold: float = 0.6
 
+    crawler_max_depth: int = 3
+    crawler_max_pages: int = 200
+    crawler_request_delay_seconds: float = 1.0
+    crawler_headless: bool = True
+
 
 settings = Settings()
