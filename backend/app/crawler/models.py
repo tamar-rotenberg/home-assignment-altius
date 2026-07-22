@@ -3,12 +3,6 @@ from datetime import datetime
 
 
 @dataclass(frozen=True)
-class CrawlTarget:
-    url: str
-    depth: int
-
-
-@dataclass(frozen=True)
 class DiscoveredDocument:
     url: str
     source_page_url: str
@@ -34,6 +28,12 @@ class CrawlSummary:
     # ever fetching it) — distinct from documents_skipped_duplicate, which is
     # same-run/same-bytes dedup on freshly downloaded content.
     documents_skipped_known: int = 0
+    # The portal shows this document row but has no file attached to it (its
+    # own UI renders "No file available" instead of a preview) — distinct
+    # from documents_failed, since nothing errored, there's just nothing to
+    # fetch. Common in this deal's seed data: every document sampled during
+    # investigation had no attached file.
+    documents_no_file: int = 0
     # Tracked separately from documents_skipped_duplicate so a run where
     # documents stop being fetched (e.g. session expiry mid-crawl) doesn't
     # read as a clean "duplicates only" summary.

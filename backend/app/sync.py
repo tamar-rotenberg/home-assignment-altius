@@ -113,7 +113,9 @@ def _apply_progress(summary: CrawlSummary) -> None:
     _state.pages_visited = summary.pages_visited
     _state.documents_discovered = summary.documents_discovered
     _state.documents_downloaded = summary.documents_downloaded
-    _state.documents_skipped = summary.documents_skipped_duplicate + summary.documents_skipped_known
+    _state.documents_skipped = (
+        summary.documents_skipped_duplicate + summary.documents_skipped_known + summary.documents_no_file
+    )
     _state.documents_failed = summary.documents_failed
     _state.phase = f"crawling — page {summary.pages_visited}, {summary.documents_downloaded} downloaded"
 

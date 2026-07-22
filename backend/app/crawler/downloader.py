@@ -1,9 +1,17 @@
-"""Fetches discovered document bytes and saves them to disk with dedup.
+"""Saves already-fetched document bytes to disk with dedup.
 
 This step is disk-only: no database or manifest is written here, so dedup
 by content hash only needs to cover documents seen within the current
 `DocumentDownloader` instance/run. Cross-run idempotency is handled one
 layer up (backend/app/sync.py, via `known_urls`/DB), not here.
+
+Bytes are handed in already fetched rather than fetched here: the portal's
+document rows have no directly-`GET`-able URL (see parser.py's module
+docstring) — the only way to get a file's bytes is to click its row's
+download button in the live page and read them off the Playwright response
+that click triggers, which is necessarily driven from `service.py`, right
+next to the click. This class stays a pure hash/dedup/write step so that
+logic isn't duplicated here.
 """
 
 from __future__ import annotations
@@ -18,28 +26,12 @@ from backend.app.crawler.models import DiscoveredDocument, DownloadedDocument
 logger = logging.getLogger(__name__)
 
 
-class DownloadError(Exception):
-    """Raised when fetching a document fails (e.g. non-2xx status).
-
-    Kept distinct from the `None` "duplicate, already downloaded" return so
-    callers can tell an actual failure (session expired mid-crawl, doc
-    removed, etc.) apart from a benign dedup skip instead of both silently
-    landing in the same "skipped" bucket.
-    """
-
-
 class DocumentDownloader:
     def __init__(self, downloads_dir: str) -> None:
         self._downloads_dir = Path(downloads_dir)
         self._seen_hashes: set[str] = set()
 
-    async def download(self, request_context, doc: DiscoveredDocument) -> DownloadedDocument | None:
-        response = await request_context.get(doc.url)
-        if not response.ok:
-            logger.warning("Download failed (status=%s): %s", response.status, doc.url)
-            raise DownloadError(f"{doc.url} returned status {response.status}")
-
-        body = await response.body()
+    def save(self, doc: DiscoveredDocument, body: bytes) -> DownloadedDocument | None:
         content_hash = hashlib.sha256(body).hexdigest()
 
         if content_hash in self._seen_hashes:

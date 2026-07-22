@@ -1,19 +1,27 @@
-"""Generic link/document extraction from a rendered Playwright page.
+"""Link/document extraction from the rendered portal.
 
-The portal is an authenticated Material-UI SPA whose internal page structure
-is unknown ahead of time, so extraction deliberately avoids any app-specific
-selectors: it just reads every `<a href>` the DOM resolves and classifies
-each one as a navigation link, a document link, or neither.
+Two different UIs live in this app, confirmed by hand against the live
+portal (`document.querySelectorAll('a[href]')` run in the browser console):
+
+- The "My Deals" landing page is a normal anchor-based list — each deal card
+  is a real `<a href="…/deal/<id>">`. `extract_navigation_links` covers this.
+- Everything inside a deal's workspace (folders, files) is a custom MUI
+  `<table>` with **zero** `<a href>` elements anywhere — rows are plain
+  `<tr>`s driven by onClick/router handlers. There is no URL to fetch for a
+  "document" here; the only way to get one is to click its row's download
+  button and read the file off the resulting network response. `parser.py`
+  only reads structure (`list_workspace_rows`); actually clicking rows and
+  capturing the response lives in `service.py`, next to `fetcher.py`.
 """
 
 from __future__ import annotations
 
+import logging
 import re
-from urllib.parse import urlparse
 
-from backend.app.crawler.models import DiscoveredDocument
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
-DOCUMENT_EXTENSIONS = {".pdf", ".xlsx", ".xls", ".csv", ".doc", ".docx", ".zip", ".ppt", ".pptx"}
+logger = logging.getLogger(__name__)
 
 _SKIP_SCHEMES = ("javascript:", "mailto:", "tel:")
 _UNSAFE_FILENAME_CHARS = re.compile(r'[^A-Za-z0-9._-]+')
@@ -52,59 +60,52 @@ async def extract_navigation_links(page) -> list[str]:
     return links
 
 
-def _sanitize_filename(name: str) -> str:
+def sanitize_filename(name: str) -> str:
     name = name.strip()
     name = _UNSAFE_FILENAME_CHARS.sub("_", name)
     name = name.strip("._") or "document"
     return name[:200]
 
 
-def _looks_like_document(href: str) -> bool:
-    path = urlparse(href).path
-    suffix = path[path.rfind("."):] if "." in path.rsplit("/", 1)[-1] else ""
-    return suffix.lower() in DOCUMENT_EXTENSIONS
+WORKSPACE_ROW_SELECTOR = "table tbody tr"
+_FOLDER_ICON_SELECTOR = 'svg[data-testid*="Folder"]'
+ROW_NAME_SELECTOR = ".MuiTypography-root"
+# A row that hasn't rendered a name in this long is a transient skeleton/
+# placeholder row, not a slow-loading real one — no point eating the
+# default 30s timeout on it before moving on.
+_ROW_NAME_TIMEOUT_MS = 3_000
 
 
-def _suggest_filename(href: str, download_attr: str | None, text: str | None) -> str:
-    if download_attr:
-        return _sanitize_filename(download_attr)
+async def list_workspace_rows(page) -> list[dict]:
+    """Describe each row of the workspace/folder table on the current page.
 
-    path = urlparse(href).path
-    last_segment = path.rsplit("/", 1)[-1]
-    if last_segment:
-        return _sanitize_filename(last_segment)
+    Returns `[{"index": int, "name": str, "is_folder": bool}]` in DOM order.
+    A row is identified by its position (`table tbody tr >> nth(index)`), not
+    a URL — re-select it by index via that same selector to interact with
+    it, since there is nothing else to address it by. To actually navigate
+    into a folder row, click the name cell (`ROW_NAME_SELECTOR`), not the
+    bare `<tr>` — confirmed live that clicking the row locator directly is a
+    no-op: MUI renders each `<tr>` spanning the full (horizontally
+    scrollable) column width, so its geometric center — where Playwright
+    clicks by default — can fall well outside the visible, interactive
+    area.
 
-    if text and text.strip():
-        return _sanitize_filename(text.strip())
-
-    return "document"
-
-
-async def extract_documents(page, source_page_url: str) -> list[DiscoveredDocument]:
-    anchors = await _read_anchors(page)
-    documents: list[DiscoveredDocument] = []
-    seen_urls: set[str] = set()
-
-    for anchor in anchors:
-        href = anchor.get("href") or ""
-        if _is_skippable(href):
+    Rows without a readable name within `_ROW_NAME_TIMEOUT_MS` (seen in
+    practice: transient skeleton/placeholder rows the table renders before
+    real data arrives) are skipped rather than raising — `i` still advances
+    so `index` stays the row's true position in the table for later
+    re-selection.
+    """
+    rows = page.locator(WORKSPACE_ROW_SELECTOR)
+    count = await rows.count()
+    result = []
+    for i in range(count):
+        row = rows.nth(i)
+        try:
+            name = await row.locator(ROW_NAME_SELECTOR).first.inner_text(timeout=_ROW_NAME_TIMEOUT_MS)
+        except PlaywrightTimeoutError:
+            logger.warning("Row %d has no readable name within %dms — skipping", i, _ROW_NAME_TIMEOUT_MS)
             continue
-
-        download_attr = anchor.get("download")
-        has_download_attr = download_attr is not None
-        if not (_looks_like_document(href) or has_download_attr):
-            continue
-
-        if href in seen_urls:
-            continue
-        seen_urls.add(href)
-
-        documents.append(
-            DiscoveredDocument(
-                url=href,
-                source_page_url=source_page_url,
-                suggested_filename=_suggest_filename(href, download_attr, anchor.get("text")),
-            )
-        )
-
-    return documents
+        is_folder = await row.locator(_FOLDER_ICON_SELECTOR).count() > 0
+        result.append({"index": i, "name": name.strip(), "is_folder": is_folder})
+    return result
